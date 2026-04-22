@@ -1,0 +1,45 @@
+---
+title: "Mimo Traffic Lights — educational traffic light simulator"
+description: "Learn what Mimo Traffic Lights is, who it's for, and what it can do — from automatic timed cycles to remote QR control on any mobile device."
+---
+
+Mimo Traffic Lights is a mobile-first educational web application that simulates a traffic light in the browser. It is built with React, TypeScript, and Vite, and is designed to help students and teachers use a phone as a visual and audio reference for stop, prepare, and go states during classroom or learning activities. No sign-up is required, and it runs entirely in the browser.
+
+<Note>
+  Mimo Traffic Lights is an educational simulation. It is not an official traffic control device and must not be used as a substitute for real traffic infrastructure or municipal signaling.
+</Note>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    The light cycles through red, green, and yellow automatically using your configured durations. Start, pause, and reset at any time.
+  </Card>
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Switch states on demand — useful for guided classroom exercises where the teacher controls the pace.
+  </Card>
+  <Card title="Configurable durations" icon="sliders" href="/guides/settings-and-persistence">
+    Set how long each state lasts, from 1 to 120 seconds. Defaults are red 10 s, green 8 s, yellow 3 s. Settings persist across sessions.
+  </Card>
+  <Card title="Sound feedback" icon="volume-high" href="/guides/sound">
+    Optional synthesized audio cues powered by the Web Audio API. Respects mobile browser autoplay restrictions.
+  </Card>
+  <Card title="Remote control via QR" icon="qrcode" href="/guides/remote-control">
+    Generate a QR code so a second device can control the display over a live WebSocket connection — no additional app required.
+  </Card>
+  <Card title="Installable PWA" icon="mobile" href="/reference/pwa">
+    Install Mimo on your home screen for a standalone, full-screen experience on any device that supports Progressive Web Apps.
+  </Card>
+</CardGroup>
+
+## Who it's for
+
+Mimo Traffic Lights is useful for:
+
+- **Students** who need a phone-based visual and audio cue during timed exercises
+- **Teachers and facilitators** running activities that require stop/go signals
+- **Developers** looking to extend or self-host a lightweight React + Vite PWA
+
+## Get started
+
+Head to the [quickstart](/quickstart) to run your first traffic light cycle in under a minute, or see the [installation guide](/installation) to set up a local development environment.

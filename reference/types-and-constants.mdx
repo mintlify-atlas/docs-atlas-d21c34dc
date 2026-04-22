@@ -1,0 +1,318 @@
+---
+title: "Types and Constants — Mimo Traffic Lights Source Reference"
+description: "Every exported type and constant in Mimo Traffic Lights: traffic light states, config shape, remote message protocol, and timing presets from constants.ts."
+---
+
+This page documents every exported type from `src/types.ts` and every constant from `src/constants.ts`. These are the canonical definitions that all hooks and components depend on. No logic should hard-code string literals that are already declared here.
+
+---
+
+## Types
+
+### TrafficLightState
+
+The three possible states of the simulated traffic light. Used throughout the app to represent which lamp is active, which tone to play, and which durations apply.
+
+```typescript
+export type TrafficLightState = 'red' | 'yellow' | 'green'
+```
+
+| Value | Spanish label | Description |
+|-------|---------------|-------------|
+| `'red'` | Rojo | Stop — the red lamp is lit |
+| `'yellow'` | Amarillo | Prepare — the yellow lamp is lit |
+| `'green'` | Verde | Go — the green lamp is lit |
+
+---
+
+### Mode
+
+Controls whether the traffic light cycles automatically or waits for manual state selection.
+
+```typescript
+export type Mode = 'manual' | 'automatic'
+```
+
+| Value | Behavior |
+|-------|----------|
+| `'automatic'` | The controller advances through states using configured durations |
+| `'manual'` | The timer stops when it reaches zero; state only changes via `selectState` |
+
+---
+
+### DurationKey
+
+A union of the three configuration keys that map to per-state durations. Used as the parameter type for `onDurationChange` and `onCycleDuration` callbacks.
+
+```typescript
+export type DurationKey = 'redDuration' | 'yellowDuration' | 'greenDuration'
+```
+
+---
+
+### TrafficLightConfig
+
+The full configuration object persisted in `localStorage` and passed to `useTrafficLightController`.
+
+```typescript
+export type TrafficLightConfig = {
+  redDuration: number
+  yellowDuration: number
+  greenDuration: number
+  mode: Mode
+  soundEnabled: boolean
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `redDuration` | `number` | Seconds the red state lasts |
+| `yellowDuration` | `number` | Seconds the yellow state lasts |
+| `greenDuration` | `number` | Seconds the green state lasts |
+| `mode` | `Mode` | `'automatic'` or `'manual'` |
+| `soundEnabled` | `boolean` | Whether audio tones are played on state changes |
+
+See [Config Model](/reference/config-model) for defaults, bounds, and persistence behavior.
+
+---
+
+### RemoteRole
+
+Identifies which WebSocket role a client is connecting as.
+
+```typescript
+export type RemoteRole = 'display' | 'controller'
+```
+
+| Value | Description |
+|-------|-------------|
+| `'display'` | The browser showing the traffic light. Opens a session and receives state commands. |
+| `'controller'` | A second device that sends state commands to the display. |
+
+---
+
+### RemoteConnectionStatus
+
+All possible states in the remote session lifecycle. Used by `useRemoteDisplaySession` and `useRemoteControllerSession`.
+
+```typescript
+export type RemoteConnectionStatus =
+  | 'idle'
+  | 'creating'
+  | 'connecting'
+  | 'waiting'
+  | 'connected'
+  | 'disconnected'
+  | 'closed'
+  | 'error'
+```
+
+| Value | Meaning |
+|-------|---------|
+| `'idle'` | No session active |
+| `'creating'` | REST call to create a session is in flight |
+| `'connecting'` | `sessionId` received; WebSocket is being opened |
+| `'waiting'` | Display WebSocket is open; no controller has joined yet |
+| `'connected'` | Both display and controller are connected |
+| `'disconnected'` | WebSocket closed unexpectedly; reconnect may be attempted |
+| `'closed'` | Session was explicitly closed by either party |
+| `'error'` | An unrecoverable error occurred |
+
+---
+
+### RemoteSessionSnapshot
+
+A point-in-time view of session membership broadcast by the server whenever a client joins or leaves.
+
+```typescript
+export type RemoteSessionSnapshot = {
+  sessionId: string
+  controllerConnected: boolean
+  displayConnected: boolean
+}
+```
+
+---
+
+### Remote message types
+
+The app uses a typed message protocol over WebSocket. Messages sent by the client (browser) are `RemoteClientMessage`. Messages sent by the server are `RemoteServerMessage`.
+
+#### Client → Server
+
+```typescript
+export type RemoteCommandMessage = {
+  type: 'set_state'
+  state: TrafficLightState
+}
+
+export type RemoteCloseMessage = {
+  type: 'close_session'
+}
+
+export type RemoteClientMessage = RemoteCommandMessage | RemoteCloseMessage
+```
+
+| Type | Sender | Effect |
+|------|--------|--------|
+| `'set_state'` | Controller | Forwards `state` to the display |
+| `'close_session'` | Display | Tears down the session for all participants |
+
+#### Server → Client
+
+```typescript
+export type RemoteStateMessage = {
+  type: 'session_state'
+  sessionId: string
+  controllerConnected: boolean
+  displayConnected: boolean
+}
+
+export type RemoteSessionClosedMessage = {
+  type: 'session_closed'
+}
+
+export type RemoteErrorMessage = {
+  type: 'session_error'
+  message: string
+}
+
+export type RemoteDeliveryErrorMessage = {
+  type: 'delivery_error'
+  message: string
+}
+
+export type RemoteServerMessage =
+  | RemoteCommandMessage
+  | RemoteStateMessage
+  | RemoteSessionClosedMessage
+  | RemoteErrorMessage
+  | RemoteDeliveryErrorMessage
+```
+
+| Type | Recipient | Meaning |
+|------|-----------|---------|
+| `'set_state'` | Display | Apply the given `state` immediately |
+| `'session_state'` | Both | Membership snapshot; update `controllerConnected` / `displayConnected` |
+| `'session_closed'` | Both | Session was closed; return to idle |
+| `'session_error'` | Either | Unrecoverable session error with human-readable `message` |
+| `'delivery_error'` | Controller | The `set_state` command could not be delivered to the display |
+
+<Note>
+  `RemoteCommandMessage` appears in both `RemoteClientMessage` and `RemoteServerMessage`. The controller sends it to the server; the server forwards it verbatim to the display.
+</Note>
+
+---
+
+## Constants
+
+### STORAGE_KEY
+
+```typescript
+export const STORAGE_KEY = 'mimo-traffic-light-config'
+```
+
+The `localStorage` key under which the full `TrafficLightConfig` object is stored as a JSON string.
+
+---
+
+### DEFAULT_CONFIG
+
+```typescript
+export const DEFAULT_CONFIG: TrafficLightConfig = {
+  redDuration: 10,
+  yellowDuration: 3,
+  greenDuration: 8,
+  mode: 'automatic',
+  soundEnabled: true,
+}
+```
+
+Applied when `localStorage` is empty, unavailable, or contains invalid data. Also used by `handleResetDefaults` to restore factory settings.
+
+---
+
+### STATE_LABELS
+
+Human-readable Spanish labels for each state. Displayed in `HeroHeader` and used for ARIA labels.
+
+```typescript
+export const STATE_LABELS: Record<TrafficLightState, string> = {
+  red: 'Rojo',
+  yellow: 'Amarillo',
+  green: 'Verde',
+}
+```
+
+---
+
+### STATE_EMOJIS
+
+Emoji badge for each state. Used in `HeroHeader` as a decorative visual indicator alongside the label.
+
+```typescript
+export const STATE_EMOJIS: Record<TrafficLightState, string> = {
+  red: '🚦',
+  yellow: '🚦',
+  green: '🚦',
+}
+```
+
+---
+
+### STATE_DESCRIPTIONS
+
+Short Spanish action words associated with each state. Used for educational copy in the UI.
+
+```typescript
+export const STATE_DESCRIPTIONS: Record<TrafficLightState, string> = {
+  red: 'Detente',
+  yellow: 'Preparate',
+  green: 'Avanza',
+}
+```
+
+---
+
+### STATE_SEQUENCE
+
+The order in which states advance during automatic mode. The controller uses `indexOf` on this array to find the next state.
+
+```typescript
+export const STATE_SEQUENCE: TrafficLightState[] = ['red', 'green', 'yellow']
+```
+
+<Note>
+  The sequence is `red → green → yellow`, not `red → yellow → green`. This matches the Spanish traffic light convention where green follows red directly before yellow transitions back to red.
+</Note>
+
+---
+
+### MIN_DURATION / MAX_DURATION
+
+Validation bounds applied by `SettingsPanel` and `sanitizeConfig` to every duration field.
+
+```typescript
+export const MIN_DURATION = 1   // seconds
+export const MAX_DURATION = 120 // seconds
+```
+
+---
+
+### QUICK_DURATION_PRESETS
+
+Preset values cycled by `QuickSettingsRail` when a duration chip is tapped. Each array is typed `as const` so TypeScript can narrow the tuple elements.
+
+```typescript
+export const QUICK_DURATION_PRESETS = {
+  redDuration:    [6, 8, 10, 12],
+  yellowDuration: [2, 3, 4],
+  greenDuration:  [5, 7, 9, 11],
+} as const
+```
+
+| Field | Presets |
+|-------|---------|
+| `redDuration` | 6 s, 8 s, 10 s, 12 s |
+| `yellowDuration` | 2 s, 3 s, 4 s |
+| `greenDuration` | 5 s, 7 s, 9 s, 11 s |

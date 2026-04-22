@@ -1,97 +1,61 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Mimo Traffic Lights: Educational traffic light simulator"
+description: "Mimo Traffic Lights is a mobile-first web app that simulates a traffic light for classroom and learning activities. Run it on any phone or browser."
 ---
 
-## Setting up
+Mimo Traffic Lights is an educational simulation of a traffic light built with React, TypeScript, and Vite. It runs entirely in the browser — no sign-up required — and is designed to be used as a classroom or learning aid on a mobile device.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Open the app and run your first traffic light cycle in under a minute
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    Let the light cycle automatically through red, yellow, and green
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Control each state directly — ideal for guided classroom exercises
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Remote control" icon="qrcode" href="/guides/remote-control">
+    Share a QR code so a second device controls the display remotely
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can do
 
-Everything you need to create world-class documentation.
+Mimo Traffic Lights supports two operating modes, configurable durations, sound feedback, and a remote control feature for shared learning sessions.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Configure timings" icon="sliders" href="/guides/settings-and-persistence">
+    Set how long each light stays on — from 1 to 120 seconds per state
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Enable sound" icon="volume-high" href="/guides/sound">
+    Synthesized audio cues via Web Audio API, mobile-safe and optional
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Install as PWA" icon="mobile" href="/reference/pwa">
+    Install Mimo on your home screen for a full-screen, offline-ready experience
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Deploy your own" icon="server" href="/deployment/frontend">
+    Host the frontend on Netlify and connect your own backend
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Get started
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Open the app">
+    Navigate to your deployed Mimo Traffic Lights URL in a mobile browser — or run it locally with `npm run dev`.
+  </Step>
+  <Step title="Start the cycle">
+    Tap **Start** to begin the automatic red → green → yellow sequence using the default durations.
+  </Step>
+  <Step title="Adjust timings">
+    Use the quick preset buttons or the settings panel to change how long each light stays active.
+  </Step>
+  <Step title="Share control">
+    Open the remote session panel to generate a QR code, then scan it on a second device to control the display remotely.
+  </Step>
+</Steps>
+
+<Note>
+  Mimo Traffic Lights is an educational simulation. It is not an official traffic control device and must not be used as a substitute for real traffic infrastructure.
+</Note>

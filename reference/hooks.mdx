@@ -1,0 +1,449 @@
+---
+title: "Custom React Hooks Reference — Mimo Traffic Lights"
+description: "Signatures, parameters, and return values for all hooks in Mimo Traffic Lights: controller, audio, storage, display session, and controller session hooks."
+---
+
+Mimo Traffic Lights separates all business logic into custom hooks so that components stay purely presentational. The hook layer is organized in three tiers: a low-level controller hook manages timing, a sound manager handles the Web Audio API, a storage hook reads and writes `localStorage`, two session hooks handle WebSocket connections for remote control, and a top-level app hook assembles all of the above.
+
+---
+
+## useTrafficLightController
+
+The core timing engine. Manages the active state, the countdown, and transitions between states in both automatic and manual modes. All timer cleanup is handled internally — there are no memory leaks when the component unmounts.
+
+```typescript
+type ControllerOptions = {
+  config: TrafficLightConfig
+  onCountdownTick?: (timeLeft: number, state: TrafficLightState) => void
+  onStateChange?: (state: TrafficLightState) => void
+}
+
+function useTrafficLightController(options: ControllerOptions): {
+  currentState: TrafficLightState
+  isRunning: boolean
+  isTransitionImminent: boolean
+  timeLeft: number
+  start: () => void
+  pause: () => void
+  reset: () => void
+  selectState: (state: TrafficLightState) => void
+}
+```
+
+### Parameters
+
+<ParamField path="config" type="TrafficLightConfig" required>
+  The full configuration object. The hook reads `config.mode` (automatic vs manual) and `config.redDuration` / `config.yellowDuration` / `config.greenDuration` on each tick to determine next state duration.
+</ParamField>
+
+<ParamField path="onCountdownTick" type="(timeLeft: number, state: TrafficLightState) => void">
+  Optional callback fired once per second when `timeLeft` is between 1 and 3 inclusive and the timer is running. Used by `useTrafficLightApp` to play countdown tones without coupling the controller to audio.
+</ParamField>
+
+<ParamField path="onStateChange" type="(state: TrafficLightState) => void">
+  Optional callback fired whenever `currentState` changes. Used by `useTrafficLightApp` to play the state-change tone.
+</ParamField>
+
+### Return values
+
+<ResponseField name="currentState" type="TrafficLightState">
+  The currently active light color: `'red'`, `'yellow'`, or `'green'`. Starts at `'red'`.
+</ResponseField>
+
+<ResponseField name="isRunning" type="boolean">
+  `true` while the countdown interval is active.
+</ResponseField>
+
+<ResponseField name="isTransitionImminent" type="boolean">
+  `true` when `isRunning` is `true` and `timeLeft` is 3 or fewer. Drives the blinking animation on `TrafficLightLamp`.
+</ResponseField>
+
+<ResponseField name="timeLeft" type="number">
+  Remaining seconds for the current state. Counts down to 1, then either advances to the next state (automatic mode) or stops (manual mode).
+</ResponseField>
+
+<ResponseField name="start" type="() => void">
+  Starts the countdown. If `timeLeft` is less than 1 it resets to the configured duration for the current state first.
+</ResponseField>
+
+<ResponseField name="pause" type="() => void">
+  Pauses the countdown without changing `currentState` or `timeLeft`.
+</ResponseField>
+
+<ResponseField name="reset" type="() => void">
+  Stops the timer, sets `currentState` back to `'red'`, and resets `timeLeft` to `config.redDuration`.
+</ResponseField>
+
+<ResponseField name="selectState" type="(state: TrafficLightState) => void">
+  Immediately switches to the given state, resets `timeLeft` to the configured duration for that state, and pauses the timer. Used for manual mode or remote state commands.
+</ResponseField>
+
+### Example
+
+```typescript
+const { currentState, isRunning, timeLeft, start, pause, reset } =
+  useTrafficLightController({
+    config,
+    onCountdownTick: (t, state) => console.log(`${state}: ${t}s left`),
+    onStateChange: (state) => console.log('switched to', state),
+  })
+```
+
+---
+
+## useTrafficLightApp
+
+The top-level app hook. Assembles `useTrafficLightController`, `useLocalStorage`, `useSoundManager`, and `useAudioAutoPrime` into a single unified API consumed by the root `App` component. Returns three namespaced objects: `state`, `derived`, and `actions`.
+
+```typescript
+function useTrafficLightApp(): {
+  state: {
+    audio: { isBlocked: boolean; isReady: boolean; isSupported: boolean }
+    config: TrafficLightConfig
+    currentState: TrafficLightState
+    isRunning: boolean
+    isTransitionImminent: boolean
+    remoteSessionLocked: boolean
+    timeLeft: number
+  }
+  derived: {
+    audioStatusMessage: string
+    isDevSoundToolsEnabled: boolean
+  }
+  actions: {
+    handleCycleDuration: (key: DurationKey) => void
+    handleDurationChange: (key: DurationKey, value: number) => void
+    handlePlayTestTone: () => void
+    handleRemoteStateChange: (state: TrafficLightState) => void
+    handleReset: () => void
+    handleResetDefaults: () => void
+    handleSessionLockChange: (locked: boolean) => void
+    handleTogglePlayback: () => void
+    handleToggleSound: () => void
+  }
+}
+```
+
+### Return values — `state`
+
+<ResponseField name="state.audio" type="object">
+  Audio system flags from `useSoundManager`.
+
+  <Expandable title="properties">
+    <ResponseField name="isBlocked" type="boolean">
+      `true` when the `AudioContext` was created but `resume()` failed or the context could not reach the `running` state (common on mobile before a user gesture).
+    </ResponseField>
+    <ResponseField name="isReady" type="boolean">
+      `true` when the `AudioContext` is in the `running` state and tones can be played.
+    </ResponseField>
+    <ResponseField name="isSupported" type="boolean">
+      `true` when `window.AudioContext` exists in the browser.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="state.config" type="TrafficLightConfig">
+  The sanitized configuration currently in use. Loaded from `localStorage` and validated through `sanitizeConfig` on every update.
+</ResponseField>
+
+<ResponseField name="state.currentState" type="TrafficLightState">
+  Forwarded from `useTrafficLightController`.
+</ResponseField>
+
+<ResponseField name="state.isRunning" type="boolean">
+  Forwarded from `useTrafficLightController`.
+</ResponseField>
+
+<ResponseField name="state.isTransitionImminent" type="boolean">
+  Forwarded from `useTrafficLightController`.
+</ResponseField>
+
+<ResponseField name="state.remoteSessionLocked" type="boolean">
+  `true` when a remote display session has an active controller URL. While locked, `handleTogglePlayback` is a no-op and `Controls` is disabled.
+</ResponseField>
+
+<ResponseField name="state.timeLeft" type="number">
+  Forwarded from `useTrafficLightController`.
+</ResponseField>
+
+### Return values — `derived`
+
+<ResponseField name="derived.audioStatusMessage" type="string">
+  A human-readable string describing the current audio state. Generated by `getAudioStatusMessage` from the `isBlocked`, `isReady`, `isSoundEnabled`, and `isSupported` flags.
+</ResponseField>
+
+<ResponseField name="derived.isDevSoundToolsEnabled" type="boolean">
+  `true` only in development builds (`import.meta.env.DEV`). Controls whether the "Probar sonido" button is rendered in `DashboardSidebar`.
+</ResponseField>
+
+### Return values — `actions`
+
+<ResponseField name="actions.handleCycleDuration" type="(key: DurationKey) => void">
+  Advances the given duration field to the next value in its `QUICK_DURATION_PRESETS` list, wrapping around to the first preset if already at the last.
+</ResponseField>
+
+<ResponseField name="actions.handleDurationChange" type="(key: DurationKey, value: number) => void">
+  Sets a specific duration value and, if the changed field corresponds to the current state, calls `selectState(currentState)` to reset `timeLeft` immediately.
+</ResponseField>
+
+<ResponseField name="actions.handlePlayTestTone" type="() => void">
+  Plays a test green tone. Only surfaced in development via `DashboardSidebar`.
+</ResponseField>
+
+<ResponseField name="actions.handleRemoteStateChange" type="(state: TrafficLightState) => void">
+  Pauses the timer and calls `selectState(state)`. Called by `RemoteSessionPanel` when a `set_state` WebSocket message arrives.
+</ResponseField>
+
+<ResponseField name="actions.handleReset" type="() => void">
+  Primes audio (to satisfy autoplay policies) then calls `reset()`.
+</ResponseField>
+
+<ResponseField name="actions.handleResetDefaults" type="() => void">
+  Restores `DEFAULT_CONFIG` to `localStorage` and resets the timer.
+</ResponseField>
+
+<ResponseField name="actions.handleSessionLockChange" type="(locked: boolean) => void">
+  Sets `remoteSessionLocked`. Called by `RemoteSessionPanel` when a controller URL becomes active or is closed.
+</ResponseField>
+
+<ResponseField name="actions.handleTogglePlayback" type="() => void">
+  Primes audio, switches `config.mode` to `'automatic'`, then starts or pauses the timer depending on `isRunning`. No-op while `remoteSessionLocked` is `true`.
+</ResponseField>
+
+<ResponseField name="actions.handleToggleSound" type="() => void">
+  Primes audio then flips `config.soundEnabled` in `localStorage`.
+</ResponseField>
+
+---
+
+## useLocalStorage
+
+A generic hook that reads an initial value from `localStorage` on mount and writes back on every change. Falls back gracefully to `initialValue` when storage is unavailable or the stored JSON is invalid.
+
+```typescript
+function useLocalStorage<T>(
+  key: string,
+  initialValue: T,
+): readonly [T, React.Dispatch<React.SetStateAction<T>>]
+```
+
+### Parameters
+
+<ParamField path="key" type="string" required>
+  The `localStorage` key to read from and write to. For the traffic light config this is the `STORAGE_KEY` constant (`"mimo-traffic-light-config"`).
+</ParamField>
+
+<ParamField path="initialValue" type="T" required>
+  The value to use when `localStorage` returns `null` or throws a parse error.
+</ParamField>
+
+### Return values
+
+<ResponseField name="[0]" type="T">
+  The current value. Initialized from `localStorage` on first render; updates whenever the setter is called.
+</ResponseField>
+
+<ResponseField name="[1]" type="React.Dispatch<React.SetStateAction<T>>">
+  A standard React state setter. Updating this value also triggers a `localStorage.setItem` write via a `useEffect`.
+</ResponseField>
+
+### Example
+
+```typescript
+const [config, setConfig] = useLocalStorage('mimo-traffic-light-config', DEFAULT_CONFIG)
+```
+
+---
+
+## useSoundManager
+
+Manages a single `AudioContext` instance and exposes methods for playing state-change tones, countdown ticks, and a test tone. Handles the browser autoplay policy by exposing `primeAudio` — a function that must be called from a user gesture before tones will play on mobile.
+
+```typescript
+function useSoundManager(): {
+  isBlocked: boolean
+  isReady: boolean
+  isSupported: boolean
+  playCountdownTone: () => Promise<void>
+  playTestTone: () => Promise<'ready' | 'blocked' | 'unsupported' | undefined>
+  playTone: (state: TrafficLightState) => Promise<void>
+  primeAudio: () => Promise<'ready' | 'blocked' | 'unsupported'>
+}
+```
+
+### Return values
+
+<ResponseField name="isBlocked" type="boolean">
+  `true` when the `AudioContext` exists but could not be resumed. This typically means the browser is waiting for a user gesture.
+</ResponseField>
+
+<ResponseField name="isReady" type="boolean">
+  `true` when the `AudioContext` is in the `running` state.
+</ResponseField>
+
+<ResponseField name="isSupported" type="boolean">
+  `true` when `window.AudioContext` is present.
+</ResponseField>
+
+<ResponseField name="primeAudio" type="() => Promise<'ready' | 'blocked' | 'unsupported'>">
+  Attempts to resume the `AudioContext`. Should be called from any user interaction before playing tones. Returns `'ready'` on success, `'blocked'` when resume fails, `'unsupported'` when `AudioContext` is absent.
+</ResponseField>
+
+<ResponseField name="playTone" type="(state: TrafficLightState) => Promise<void>">
+  Plays a short synthesized tone whose frequency and waveform depend on the state:
+
+  | State | Frequency | Waveform |
+  |-------|-----------|----------|
+  | `red` | 220 Hz | sine |
+  | `yellow` | 440 Hz | triangle |
+  | `green` | 660 Hz | sine |
+</ResponseField>
+
+<ResponseField name="playCountdownTone" type="() => Promise<void>">
+  Plays a short square-wave tick at 880 Hz. Called on each countdown tick (last 3 seconds) when sound is enabled and audio is ready.
+</ResponseField>
+
+<ResponseField name="playTestTone" type="() => Promise<'ready' | 'blocked' | 'unsupported' | undefined>">
+  Primes audio and plays the green tone. Returns the prime result so callers can detect whether audio was successfully activated.
+</ResponseField>
+
+---
+
+## useRemoteDisplaySession
+
+Manages the lifecycle of a remote display session: creating a session via the backend API, opening a WebSocket as the `display` role, handling reconnection with exponential back-off, and dispatching state commands received from a connected controller.
+
+```typescript
+type UseRemoteDisplaySessionOptions = {
+  onRemoteStateChange: (state: TrafficLightState) => void
+}
+
+function useRemoteDisplaySession(options: UseRemoteDisplaySessionOptions): {
+  closeSession: () => void
+  controllerUrl: string | null
+  error: string | null
+  sessionId: string | null
+  snapshot: RemoteSessionSnapshot | null
+  startSession: () => Promise<void>
+  status: RemoteConnectionStatus
+}
+```
+
+### Parameters
+
+<ParamField path="onRemoteStateChange" type="(state: TrafficLightState) => void" required>
+  Called when a `set_state` message is received from the WebSocket server. The hook stores the reference in a `useRef` so changes to the callback do not trigger reconnections.
+</ParamField>
+
+### Return values
+
+<ResponseField name="startSession" type="() => Promise<void>">
+  Creates a new session via the backend REST API, stores the returned `sessionId`, and opens a WebSocket connection as the display role.
+</ResponseField>
+
+<ResponseField name="closeSession" type="() => void">
+  Sends a `close_session` message to the server and resets all session state back to idle.
+</ResponseField>
+
+<ResponseField name="controllerUrl" type="string | null">
+  The URL a remote controller should open. Derived from `sessionId`; `null` when no session is active. Rendered as a QR code in `RemoteSessionPanel`.
+</ResponseField>
+
+<ResponseField name="sessionId" type="string | null">
+  The active session identifier returned by the backend. `null` when idle.
+</ResponseField>
+
+<ResponseField name="snapshot" type="RemoteSessionSnapshot | null">
+  The latest session state broadcast from the server, containing `sessionId`, `controllerConnected`, and `displayConnected` flags.
+</ResponseField>
+
+<ResponseField name="status" type="RemoteConnectionStatus">
+  Current connection lifecycle status. See [RemoteConnectionStatus](/reference/types-and-constants#remoteconnectionstatus) for all possible values.
+</ResponseField>
+
+<ResponseField name="error" type="string | null">
+  An error message string when `status` is `'error'`; `null` otherwise.
+</ResponseField>
+
+---
+
+## useRemoteControllerSession
+
+Opens a WebSocket connection to an existing session as the `controller` role. Provides `setState` to send `set_state` commands to the display. Does not handle session creation — it receives `sessionId` as a parameter (typically from the URL on the controller page).
+
+```typescript
+function useRemoteControllerSession(sessionId: string): {
+  canControl: boolean
+  error: string | null
+  snapshot: RemoteSessionSnapshot | null
+  setState: (state: TrafficLightState) => void
+  status: RemoteConnectionStatus
+}
+```
+
+### Parameters
+
+<ParamField path="sessionId" type="string" required>
+  The session ID to join as a controller. A new WebSocket is opened whenever this value changes.
+</ParamField>
+
+### Return values
+
+<ResponseField name="setState" type="(state: TrafficLightState) => void">
+  Sends a `{ type: 'set_state', state }` message to the backend, which forwards it to the display. No-op if the socket is not open.
+</ResponseField>
+
+<ResponseField name="canControl" type="boolean">
+  `true` only when `status === 'connected'` and both `snapshot.controllerConnected` and `snapshot.displayConnected` are `true`. Use this to disable controller UI when the display has not yet joined.
+</ResponseField>
+
+<ResponseField name="snapshot" type="RemoteSessionSnapshot | null">
+  Latest session state from the server. `null` before the first `session_state` message.
+</ResponseField>
+
+<ResponseField name="status" type="RemoteConnectionStatus">
+  Connection lifecycle status. Starts as `'connecting'` and transitions to `'connected'`, `'disconnected'`, `'closed'`, or `'error'`.
+</ResponseField>
+
+<ResponseField name="error" type="string | null">
+  Error message from `session_error` or `delivery_error` server messages; `null` when there is no error.
+</ResponseField>
+
+---
+
+## useAudioAutoPrime
+
+Listens for the first user gesture (`pointerdown`, `touchstart`, `keydown`) and calls `primeAudio` automatically. This allows the `AudioContext` to be resumed without requiring the user to explicitly tap a sound button. Removes all event listeners on cleanup.
+
+```typescript
+type UseAudioAutoPrimeOptions = {
+  enabled: boolean
+  isReady: boolean
+  isSupported: boolean
+  primeAudio: () => Promise<'ready' | 'blocked' | 'unsupported'>
+}
+
+function useAudioAutoPrime(options: UseAudioAutoPrimeOptions): void
+```
+
+### Parameters
+
+<ParamField path="enabled" type="boolean" required>
+  When `false` (sound is disabled), the hook does not register any event listeners.
+</ParamField>
+
+<ParamField path="isReady" type="boolean" required>
+  When `true`, the audio context is already running and no listeners are needed.
+</ParamField>
+
+<ParamField path="isSupported" type="boolean" required>
+  When `false`, the hook exits immediately without registering listeners.
+</ParamField>
+
+<ParamField path="primeAudio" type="() => Promise<'ready' | 'blocked' | 'unsupported'>" required>
+  The `primeAudio` function from `useSoundManager`. Called on the first qualifying gesture.
+</ParamField>
+
+<Note>
+  This hook uses the React 19 `useEffectEvent` API. The `primeAudio` reference is captured as an effect event so that changing it does not re-register the gesture listeners.
+</Note>

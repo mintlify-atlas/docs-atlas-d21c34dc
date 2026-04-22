@@ -1,0 +1,106 @@
+---
+title: 'Enable and Troubleshoot Sound in Mimo Traffic Lights'
+description: 'Mimo synthesizes audio via the Web Audio API — no files required. Learn when tones play, how to enable sound on mobile, and what to do if audio is blocked.'
+---
+
+Mimo Traffic Lights generates all audio synthetically using the browser's Web Audio API. There are no downloaded sound files — every tone is created in real time from oscillator waveforms. Sound is entirely optional and can be turned on or off at any time without affecting the semaforo cycle.
+
+## When sound plays
+
+With sound enabled and the browser audio context active, the app produces two types of tones:
+
+| Event | When it occurs | Description |
+|-------|---------------|-------------|
+| State change tone | Each time the active state switches | A short synthesized tone whose pitch varies by state |
+| Countdown tick | When `timeLeft` is 3, 2, or 1 while the cycle is running | A brief square-wave beep on each of the last three seconds |
+
+The countdown tick only plays while the cycle is actively running. It does not play when the app is paused or when the state is changed manually.
+
+## Tone characteristics by state
+
+Each state produces a distinct tone so you can identify the signal by ear:
+
+| State | Spanish label | Frequency | Waveform |
+|-------|--------------|-----------|----------|
+| Red | Rojo | 220 Hz | Sine |
+| Yellow | Amarillo | 440 Hz | Triangle |
+| Green | Verde | 660 Hz | Sine |
+
+The countdown tick uses a square wave at 880 Hz regardless of the current state.
+
+## Enabling and disabling sound
+
+<Steps>
+  <Step title="Find the sound toggle">
+    The sound toggle is available in two places: the **SoundToggle** button in the settings panel (labeled "Sonido activado" / "Sonido desactivado") and the quick sound chip in the quick settings rail.
+  </Step>
+  <Step title="Tap the toggle">
+    Tapping either control flips the `soundEnabled` setting. The change is saved to `localStorage` immediately and persists across page loads.
+  </Step>
+  <Step title="Interact with the app to prime audio">
+    Because browsers require a user gesture before audio can play, the act of tapping the toggle also primes the Web Audio context. If you enable sound for the first time, sound should be active from that moment on without any additional steps.
+  </Step>
+</Steps>
+
+## Mobile autoplay restrictions
+
+Mobile browsers block audio from playing until the user has interacted with the page. This is a platform-level policy that Mimo cannot override.
+
+<Warning>
+  If you load the app and the cycle starts playing before you have tapped anything, sound will be silently blocked. The semaforo will still work correctly — only audio is affected.
+</Warning>
+
+The app handles this by deferring audio context creation and resumption to the moment of user interaction. Every primary control action — tapping Start, Pause, Reset, or the sound toggle — also attempts to prime the audio context. As a result, simply tapping any control is enough to unlock audio.
+
+If the browser blocks the audio context despite a user gesture, the app sets an `isBlocked` flag and the quick settings rail displays the hint message **"Toca para activar audio"** next to the sound chip.
+
+## What to do if audio is blocked
+
+<Steps>
+  <Step title="Check the status hint">
+    Look for the "Toca para activar audio" hint next to the sound chip in the quick settings rail. If it is visible, the browser has not yet unlocked the audio context.
+  </Step>
+  <Step title="Tap any interactive control">
+    Tap the Start button, the sound toggle, or any other button in the app. The tap counts as a user gesture and the app will attempt to resume the audio context immediately.
+  </Step>
+  <Step title="Try the test tone (development builds)">
+    If you are running a development build, a test tone button is available. Tapping it attempts to prime audio and play a short green-state tone. A successful playback confirms audio is working.
+  </Step>
+  <Step title="Check browser sound permissions">
+    Some browsers or operating systems mute specific sites. Open your browser settings and verify that the site is not muted. On iOS, confirm that the device is not in silent mode and that the browser is not blocked from using audio.
+  </Step>
+  <Step title="Reload and interact before starting">
+    As a last resort, reload the page and tap a button before pressing Start. Interacting with the page first gives the browser the gesture it needs to unlock the audio context.
+  </Step>
+</Steps>
+
+## Tips for mobile browsers
+
+<Tip>
+  On iOS Safari, make sure the hardware mute switch on the side of the device is off. Safari respects the mute switch even for synthesized audio.
+</Tip>
+
+<Tip>
+  On Android Chrome, if audio was previously blocked on the site, open **Settings → Site settings → Sound** and verify the site is set to "Allow".
+</Tip>
+
+<Info>
+  If the Web Audio API is not available in the browser at all — for example in very old browsers — `isSupported` is set to false and the app disables sound silently. No error is shown and the semaforo continues to work normally.
+</Info>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Settings and persistence" icon="sliders" href="/guides/settings-and-persistence">
+    Learn how the soundEnabled setting is stored and restored between sessions.
+  </Card>
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    See when countdown tones fire during the automatic cycle.
+  </Card>
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Understand sound behavior when selecting states manually.
+  </Card>
+  <Card title="Remote control" icon="qrcode" href="/guides/remote-control">
+    Connect a second device to control the semaforo wirelessly.
+  </Card>
+</CardGroup>

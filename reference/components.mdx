@@ -1,0 +1,430 @@
+---
+title: "React Component Reference — Mimo Traffic Lights UI"
+description: "Props, rendering behavior, and composition relationships for every React component in the Mimo Traffic Lights app, grouped by display, control, and layout role."
+---
+
+Every component in Mimo Traffic Lights is a pure presentational unit. Business logic lives in the custom hooks — components receive state and callbacks as props and render accordingly. The tree is shallow: `HeroSection` and `DashboardSidebar` act as composition roots that assemble the smaller pieces described below.
+
+---
+
+## Display components
+
+These components render the visual state of the traffic light simulation. They carry no internal state of their own.
+
+<AccordionGroup>
+
+<Accordion title="TrafficLight">
+
+Renders the full semaforo housing containing three `TrafficLightLamp` children — one for each color. Only the lamp matching `currentState` is active. When `isTransitionImminent` is `true`, that lamp also receives the blinking modifier.
+
+The outer element is a `<section>` with `aria-label="Semaforo virtual"` and the inner shell has `role="img"` so screen readers announce the current color.
+
+```typescript
+type TrafficLightProps = {
+  currentState: TrafficLightState      // 'red' | 'yellow' | 'green'
+  isTransitionImminent: boolean        // true when timeLeft <= 3 and running
+}
+```
+
+<ParamField path="currentState" type="TrafficLightState" required>
+  The color that should be lit. Drives which `TrafficLightLamp` receives `isActive={true}`.
+</ParamField>
+
+<ParamField path="isTransitionImminent" type="boolean" required>
+  When `true` and the active lamp is within three seconds of transitioning, that lamp enters the blinking animation.
+</ParamField>
+
+**Renders:** `TrafficLightLamp` × 3
+
+</Accordion>
+
+<Accordion title="TrafficLightLamp">
+
+A single circular lamp inside the traffic light housing. Applies CSS modifier classes based on `isActive` and `isBlinking`. The element is `aria-hidden="true"` — accessibility is handled at the `TrafficLight` level.
+
+```typescript
+type TrafficLightLampProps = {
+  color: 'red' | 'yellow' | 'green'
+  isActive: boolean
+  isBlinking: boolean
+}
+```
+
+<ParamField path="color" type="'red' | 'yellow' | 'green'" required>
+  Determines which CSS color modifier class (`lamp--red`, `lamp--yellow`, `lamp--green`) is applied to the lamp element.
+</ParamField>
+
+<ParamField path="isActive" type="boolean" required>
+  Adds the `lamp--active` class when `true`, lighting the lamp at full opacity.
+</ParamField>
+
+<ParamField path="isBlinking" type="boolean" required>
+  Adds the `lamp--blinking` class when `true`, triggering the CSS blink animation used during imminent transitions.
+</ParamField>
+
+**Used by:** `TrafficLight`
+
+</Accordion>
+
+<Accordion title="TimerDisplay">
+
+Shows the seconds remaining in the current state as a live region. The `aria-live="polite"` attribute ensures assistive technologies announce updates without interrupting ongoing speech.
+
+```typescript
+type TimerDisplayProps = {
+  timeLeft: number
+}
+```
+
+<ParamField path="timeLeft" type="number" required>
+  Remaining seconds for the active traffic light state. Displayed as `{timeLeft}s`.
+</ParamField>
+
+**Used by:** `HeroHeader`
+
+</Accordion>
+
+<Accordion title="HeroHeader">
+
+Combines the state label, an emoji badge, and the `TimerDisplay` into a compact header. The emoji and label are sourced from `STATE_EMOJIS` and `STATE_LABELS` constants. The kicker element receives a color-specific CSS modifier (`hero-kicker--red`, etc.) so the header tints to match the active state.
+
+```typescript
+type HeroHeaderProps = {
+  currentState: TrafficLightState
+  timeLeft: number
+}
+```
+
+<ParamField path="currentState" type="TrafficLightState" required>
+  Used to select the correct label and emoji from the constants maps and to apply the color modifier class.
+</ParamField>
+
+<ParamField path="timeLeft" type="number" required>
+  Forwarded directly to `TimerDisplay`.
+</ParamField>
+
+**Renders:** `TimerDisplay`  
+**Used by:** `HeroSection`
+
+</Accordion>
+
+</AccordionGroup>
+
+---
+
+## Control components
+
+These components expose playback and settings interactions. They receive handlers as props and forward user events upward.
+
+<AccordionGroup>
+
+<Accordion title="Controls">
+
+Renders two floating action buttons: a play/pause toggle and a stop/reset button. Button labels and aria labels switch between play and pause states depending on `isRunning`. Both buttons can be disabled when a remote session is locked.
+
+```typescript
+type ControlsProps = {
+  disabled?: boolean
+  isRunning: boolean
+  onReset: () => void
+  onTogglePlayback: () => void
+}
+```
+
+<ParamField path="disabled" type="boolean">
+  When `true`, both buttons are rendered in a disabled state. Defaults to `false`. Set to `true` by `HeroSection` when `remoteSessionLocked` is active.
+</ParamField>
+
+<ParamField path="isRunning" type="boolean" required>
+  Switches the primary button between its play (`▶`) and pause (`❚❚`) appearances and updates `aria-label` accordingly.
+</ParamField>
+
+<ParamField path="onReset" type="() => void" required>
+  Called when the stop button is clicked. Typically wired to `handleReset` from `useTrafficLightApp`.
+</ParamField>
+
+<ParamField path="onTogglePlayback" type="() => void" required>
+  Called when the play/pause button is clicked. Typically wired to `handleTogglePlayback` from `useTrafficLightApp`.
+</ParamField>
+
+**Used by:** `HeroSection`
+
+</Accordion>
+
+<Accordion title="QuickSettingsRail">
+
+A compact vertical rail of chip buttons providing one-tap access to duration cycling and the sound toggle. Placed alongside the traffic light in the hero area so users can adjust settings without navigating to the sidebar. Shows a hint message when sound is enabled but the `AudioContext` is blocked.
+
+```typescript
+type QuickSettingsRailProps = {
+  config: TrafficLightConfig
+  isSoundBlocked: boolean
+  onCycleDuration: (key: DurationKey) => void
+  onToggleSound: () => void
+}
+```
+
+<ParamField path="config" type="TrafficLightConfig" required>
+  Provides current duration values (`redDuration`, `yellowDuration`, `greenDuration`) and `soundEnabled` for display on each chip.
+</ParamField>
+
+<ParamField path="isSoundBlocked" type="boolean" required>
+  When `true` and `config.soundEnabled` is also `true`, displays the "Toca para activar audio" hint below the sound toggle.
+</ParamField>
+
+<ParamField path="onCycleDuration" type="(key: DurationKey) => void" required>
+  Called with the duration key (`'redDuration'`, `'yellowDuration'`, `'greenDuration'`) when a chip is tapped. Advances the value to the next preset in `QUICK_DURATION_PRESETS`.
+</ParamField>
+
+<ParamField path="onToggleSound" type="() => void" required>
+  Called when the sound toggle chip is tapped.
+</ParamField>
+
+**Used by:** `HeroSection`
+
+</Accordion>
+
+<Accordion title="SoundToggle">
+
+A single toggle button for enabling or disabling sound. Renders in the sidebar audio section inside `DashboardSidebar`. Uses `aria-pressed` to reflect the current on/off state.
+
+```typescript
+type SoundToggleProps = {
+  enabled: boolean
+  onToggle: () => void
+}
+```
+
+<ParamField path="enabled" type="boolean" required>
+  When `true`, the button carries the `toggle--on` CSS modifier and `aria-pressed="true"`.
+</ParamField>
+
+<ParamField path="onToggle" type="() => void" required>
+  Called on click. Typically wired to `handleToggleSound` from `useTrafficLightApp`.
+</ParamField>
+
+**Used by:** `DashboardSidebar`
+
+</Accordion>
+
+<Accordion title="SettingsPanel">
+
+Renders a stepper control for each of the three duration fields (red, yellow, green). Each stepper displays the current value in seconds with increment and decrement buttons clamped to `MIN_DURATION` / `MAX_DURATION`. Also includes a "Restaurar" button to reset all values to defaults.
+
+```typescript
+type SettingsPanelProps = {
+  config: TrafficLightConfig
+  onDurationChange: (key: DurationKey, value: number) => void
+  onResetDefaults: () => void
+}
+```
+
+<ParamField path="config" type="TrafficLightConfig" required>
+  Source of current duration values displayed in each stepper.
+</ParamField>
+
+<ParamField path="onDurationChange" type="(key: DurationKey, value: number) => void" required>
+  Called with the field key and the new numeric value when a stepper button is clicked.
+</ParamField>
+
+<ParamField path="onResetDefaults" type="() => void" required>
+  Called when the "Restaurar" link-button is clicked. Resets configuration to `DEFAULT_CONFIG`.
+</ParamField>
+
+**Used by:** `DashboardSidebar`
+
+</Accordion>
+
+<Accordion title="RemoteSessionPanel">
+
+Handles the full lifecycle of a remote display session: backend health check, session creation, QR code generation, status copy, and close. Renders `null` when the backend is unavailable. Uses `useRemoteDisplaySession` internally.
+
+```typescript
+type RemoteSessionPanelProps = {
+  onRemoteStateChange: (state: TrafficLightState) => void
+  onSessionLockChange: (locked: boolean) => void
+}
+```
+
+<ParamField path="onRemoteStateChange" type="(state: TrafficLightState) => void" required>
+  Called when a `set_state` message arrives from the remote controller. Forwarded to `handleRemoteStateChange` from `useTrafficLightApp`.
+</ParamField>
+
+<ParamField path="onSessionLockChange" type="(locked: boolean) => void" required>
+  Called with `true` when a controller URL is active, locking local playback controls. Called with `false` on session close or when the backend is unavailable.
+</ParamField>
+
+**Used by:** `DashboardSidebar`
+
+</Accordion>
+
+</AccordionGroup>
+
+---
+
+## Layout components
+
+Layout components are the composition roots that assemble the display and control pieces into full page sections.
+
+<AccordionGroup>
+
+<Accordion title="HeroSection">
+
+The primary full-height panel that the user sees first. Assembles `HeroHeader`, `TrafficLight`, `QuickSettingsRail`, and `Controls` using two responsive layout variants: a mobile shell with a center-stage and flanking rails, and a desktop stack with overlaid settings and controls.
+
+```typescript
+type HeroSectionProps = {
+  config: TrafficLightConfig
+  currentState: TrafficLightState
+  isRunning: boolean
+  isSoundBlocked: boolean
+  isTransitionImminent: boolean
+  remoteSessionLocked: boolean
+  timeLeft: number
+  onCycleDuration: (key: DurationKey) => void
+  onReset: () => void
+  onTogglePlayback: () => void
+  onToggleSound: () => void
+}
+```
+
+<ParamField path="config" type="TrafficLightConfig" required>
+  Forwarded to `QuickSettingsRail` for displaying current duration values and sound state.
+</ParamField>
+
+<ParamField path="currentState" type="TrafficLightState" required>
+  Forwarded to `TrafficLight` and `HeroHeader`.
+</ParamField>
+
+<ParamField path="isRunning" type="boolean" required>
+  Forwarded to `Controls` to switch between play and pause appearance.
+</ParamField>
+
+<ParamField path="isSoundBlocked" type="boolean" required>
+  Forwarded to `QuickSettingsRail` to show the audio-blocked hint.
+</ParamField>
+
+<ParamField path="isTransitionImminent" type="boolean" required>
+  Forwarded to `TrafficLight` to trigger the blinking animation.
+</ParamField>
+
+<ParamField path="remoteSessionLocked" type="boolean" required>
+  When `true`, passes `disabled={true}` to `Controls` so local playback buttons cannot be used while a remote session is active.
+</ParamField>
+
+<ParamField path="timeLeft" type="number" required>
+  Forwarded to `HeroHeader` and ultimately to `TimerDisplay`.
+</ParamField>
+
+<ParamField path="onCycleDuration" type="(key: DurationKey) => void" required>
+  Forwarded to `QuickSettingsRail`.
+</ParamField>
+
+<ParamField path="onReset" type="() => void" required>
+  Forwarded to `Controls`.
+</ParamField>
+
+<ParamField path="onTogglePlayback" type="() => void" required>
+  Forwarded to `Controls`.
+</ParamField>
+
+<ParamField path="onToggleSound" type="() => void" required>
+  Forwarded to `QuickSettingsRail`.
+</ParamField>
+
+**Renders:** `HeroHeader`, `TrafficLight`, `QuickSettingsRail`, `Controls`
+
+</Accordion>
+
+<Accordion title="DashboardSidebar">
+
+The `<aside>` panel to the right of (or below) the hero on wider viewports. Composes the SEO copy block, `RemoteSessionPanel`, `SettingsPanel`, the audio section (with `SoundToggle`), and a responsible-use notice card.
+
+```typescript
+type DashboardSidebarProps = {
+  audioStatusMessage: string
+  config: TrafficLightConfig
+  isDevSoundToolsEnabled: boolean
+  onDurationChange: (key: DurationKey, value: number) => void
+  onPlayTestTone: () => void
+  onRemoteStateChange: (state: TrafficLightState) => void
+  onResetDefaults: () => void
+  onSessionLockChange: (locked: boolean) => void
+  onToggleSound: () => void
+}
+```
+
+<ParamField path="audioStatusMessage" type="string" required>
+  Human-readable string describing the current audio state (e.g., blocked, ready, unsupported). Displayed below the `SoundToggle`.
+</ParamField>
+
+<ParamField path="config" type="TrafficLightConfig" required>
+  Forwarded to `SettingsPanel` and `SoundToggle`.
+</ParamField>
+
+<ParamField path="isDevSoundToolsEnabled" type="boolean" required>
+  When `true` (development builds only), renders a "Probar sonido" button that calls `onPlayTestTone`.
+</ParamField>
+
+<ParamField path="onDurationChange" type="(key: DurationKey, value: number) => void" required>
+  Forwarded to `SettingsPanel`.
+</ParamField>
+
+<ParamField path="onPlayTestTone" type="() => void" required>
+  Called by the dev-only test tone button.
+</ParamField>
+
+<ParamField path="onRemoteStateChange" type="(state: TrafficLightState) => void" required>
+  Forwarded to `RemoteSessionPanel`.
+</ParamField>
+
+<ParamField path="onResetDefaults" type="() => void" required>
+  Forwarded to `SettingsPanel`.
+</ParamField>
+
+<ParamField path="onSessionLockChange" type="(locked: boolean) => void" required>
+  Forwarded to `RemoteSessionPanel`.
+</ParamField>
+
+<ParamField path="onToggleSound" type="() => void" required>
+  Forwarded to `SoundToggle`.
+</ParamField>
+
+**Renders:** `RemoteSessionPanel`, `SettingsPanel`, `SoundToggle`
+
+</Accordion>
+
+<Accordion title="AppFooter">
+
+A static footer with an attribution line and a GitHub repository link. Accepts no props. Rendered once at the bottom of the page layout.
+
+```typescript
+// No props
+export function AppFooter() { ... }
+```
+
+</Accordion>
+
+</AccordionGroup>
+
+---
+
+## Component tree overview
+
+```
+App
+├── HeroSection
+│   ├── HeroHeader
+│   │   └── TimerDisplay
+│   ├── TrafficLight
+│   │   ├── TrafficLightLamp (red)
+│   │   ├── TrafficLightLamp (yellow)
+│   │   └── TrafficLightLamp (green)
+│   ├── QuickSettingsRail
+│   └── Controls
+├── DashboardSidebar
+│   ├── RemoteSessionPanel
+│   ├── SettingsPanel
+│   └── SoundToggle
+└── AppFooter
+```

@@ -1,0 +1,77 @@
+---
+title: 'Deploy the Mimo Traffic Lights Remote WebSocket Backend'
+description: 'How to deploy the separate mimo-traffic-lights-backend project to a provider that supports persistent Node.js processes and WebSocket connections.'
+---
+
+The remote control feature — where a display device and a controller device stay in sync through a shared session — relies on a persistent WebSocket server that lives outside this repository. The frontend (`mimo-traffic-lights`) handles the UI; the backend (`mimo-traffic-lights-backend`) manages sessions and relays messages between devices. You must deploy the backend separately before remote features will work.
+
+<Note>
+  The backend is a **separate project** and is not included in this repository. Clone and deploy it from the `mimo-traffic-lights-backend` repository. The instructions here describe where to deploy it and how to connect it to the frontend.
+</Note>
+
+## Why the backend needs its own host
+
+Netlify and similar static hosts spin down processes between requests and do not support long-lived WebSocket connections. The backend must run on a provider that keeps a Node.js process alive continuously. Suitable options include:
+
+- **Render** — free tier supports persistent web services with WebSocket passthrough
+- **Railway** — straightforward Node.js deployments with automatic TLS
+- **Fly.io** — global edge deployment with persistent VMs
+
+Any provider that supports a persistent Node.js HTTP server with WebSocket upgrade handling will work.
+
+## How the production flow works
+
+Understanding the full request path helps you verify that both services are configured correctly after deployment.
+
+<Steps>
+  <Step title="Display opens the app">
+    A teacher or facilitator opens the Netlify-hosted frontend on their device. This is the display.
+  </Step>
+  <Step title="Frontend creates a session against the backend">
+    The frontend reads `VITE_REMOTE_API_URL` (set at Netlify build time) and calls the backend to create a new session. The backend returns a session ID.
+  </Step>
+  <Step title="QR code is generated pointing to the Netlify domain">
+    The frontend generates a QR code that encodes a URL in the form `https://your-netlify-site.netlify.app/remote/:sessionId`. The QR code is displayed on screen.
+  </Step>
+  <Step title="Controller scans the QR code">
+    A student or second device scans the QR code. The browser opens the `/remote/:sessionId` path on the Netlify domain. Netlify's SPA fallback serves `index.html`, and the React app renders the controller view.
+  </Step>
+  <Step title="Both devices connect to the backend WebSocket">
+    The display and the controller each open a WebSocket connection to the backend using `VITE_REMOTE_API_URL`. The backend relays traffic light state changes between them in real time.
+  </Step>
+</Steps>
+
+## Deploying the backend
+
+Deploy the `mimo-traffic-lights-backend` repository by following the instructions in that project. At a minimum:
+
+1. Push the backend repository to your Git provider.
+2. Create a new web service on Render, Railway, or Fly.io pointing at that repository.
+3. Ensure the service exposes an HTTP port and allows WebSocket upgrade requests.
+4. Note the public URL assigned to the service (e.g., `https://mimo-backend.onrender.com`).
+
+## Connecting the frontend to the backend
+
+Once the backend is deployed and you have its public URL, set it as an environment variable in your Netlify site:
+
+```bash
+VITE_REMOTE_API_URL=https://your-deployed-backend.onrender.com
+```
+
+Set this in **Netlify → Site configuration → Environment variables**, then trigger a new deploy. See [Deploy the frontend](/deployment/frontend) for the full Netlify setup steps.
+
+<Warning>
+  `VITE_REMOTE_API_URL` is embedded into the frontend bundle at build time. If you change the backend URL, you must redeploy the frontend for the new value to take effect.
+</Warning>
+
+## App behavior without the backend
+
+The backend is only required for remote control features. If `VITE_REMOTE_API_URL` is not set, or the backend is unreachable, the app still works fully as a standalone traffic light simulator:
+
+- Automatic and manual modes operate normally.
+- Countdowns, sound, and configuration persistence all work.
+- The remote control and QR code UI will not function.
+
+<Tip>
+  For classroom use without remote control, you do not need to deploy a backend at all. Deploy only the frontend to Netlify and leave `VITE_REMOTE_API_URL` unset.
+</Tip>

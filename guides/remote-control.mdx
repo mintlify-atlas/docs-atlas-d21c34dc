@@ -1,0 +1,139 @@
+---
+title: 'Control the Semaforo Remotely from a Second Device'
+description: 'Use a QR-linked WebSocket session to operate the traffic light from a second device, with one phone as the display and another as the controller.'
+---
+
+The remote control feature lets one device act as the semaforo **display** while a second device acts as the **controller**. The display device generates a session and shows a QR code. The controller scans that code and gains the ability to switch the traffic light between red, yellow, and green from anywhere in the room — without touching the display device.
+
+<Warning>
+  Remote control requires a separate backend service. The `VITE_REMOTE_API_URL` environment variable must be set to the URL of that service before the frontend is built or started. If the backend is unreachable, the remote session panel does not appear in the UI.
+</Warning>
+
+## Architecture overview
+
+The two roles communicate through a WebSocket server:
+
+1. The **display** device creates a session by calling the backend REST API. The backend returns a `sessionId`.
+2. The display opens a WebSocket connection to the backend, identified by that `sessionId` and the `display` role.
+3. The backend generates a controller URL (`/remote/:sessionId`) which the display encodes into a QR code.
+4. The **controller** device scans the QR code and opens the same URL in its browser. The page opens a WebSocket connection using the `controller` role and the same `sessionId`.
+5. Once both sides are connected, the controller can send `set_state` messages. The backend forwards them to the display, which updates the semaforo immediately.
+
+```
+Display device                 Backend (WebSocket)           Controller device
+     |                               |                               |
+     |-- POST /sessions -----------> |                               |
+     |<-- { sessionId } ------------ |                               |
+     |-- WS connect (display) -----> |                               |
+     |                               | <-- WS connect (controller) --|
+     |                               |                               |
+     |<-- set_state: "red" --------- | <-- set_state: "red" --------|
+     |   (semaforo updates)          |                               |
+```
+
+## Session lifecycle
+
+A remote session moves through the following states:
+
+| Status | Meaning |
+|--------|---------|
+| `idle` | No session active; the panel shows the "Activar control remoto" button |
+| `creating` | The display is calling the backend to create a session |
+| `connecting` | The session ID was received; the WebSocket connection is being established |
+| `waiting` | The display is connected; the session is live but no controller has joined yet |
+| `connected` | Both display and controller are connected; commands are delivered in real time |
+| `disconnected` | The WebSocket dropped unexpectedly; the display attempts to reconnect automatically |
+| `closed` | The session was closed intentionally by either side |
+| `error` | An unrecoverable error occurred; a message is shown in the panel |
+
+## Starting a remote session on the display device
+
+<Steps>
+  <Step title="Open the app and scroll to the remote control panel">
+    The remote session panel appears below the settings panel when the backend is available. If the panel is not visible, verify that `VITE_REMOTE_API_URL` is configured and the backend service is running.
+  </Step>
+  <Step title="Tap 'Activar control remoto'">
+    The display creates a session with the backend. The status updates to **creating**, then **connecting**, then **waiting** once the WebSocket is open.
+  </Step>
+  <Step title="Share the QR code">
+    A QR code appears in the panel once the session is active. Show the code to the person who will act as controller, or display it on screen for them to scan.
+  </Step>
+  <Step title="Wait for the controller to connect">
+    The status message updates from "Esperando que otro usuario escanee el QR" to "Controlador conectado" once the second device joins. The session information in the panel confirms both sides are connected.
+  </Step>
+</Steps>
+
+## Joining as a controller
+
+<Steps>
+  <Step title="Scan the QR code">
+    Use your device's camera or a QR scanner app to scan the code shown on the display device. The code opens the controller page at `/remote/:sessionId` in your browser.
+  </Step>
+  <Step title="Wait for the connection">
+    The controller page connects to the backend automatically. A status message confirms when both the controller and display are linked.
+  </Step>
+  <Step title="Select a traffic light state">
+    Three buttons appear: **Rojo**, **Amarillo**, and **Verde**. Tapping any button sends a `set_state` command to the backend, which forwards it to the display device. The semaforo on the display updates immediately.
+  </Step>
+</Steps>
+
+## Remote session lock
+
+When a remote session is active and the controller is connected, the display device enters a **remote session locked** state (`remoteSessionLocked`). While locked:
+
+- The automatic cycle on the display is paused and does not restart when the Start button is tapped.
+- State changes initiated by the controller take effect immediately on the display.
+- Local controls on the display remain visible but the cycle does not auto-advance.
+
+Closing the session — by tapping **Cerrar** in the remote session panel — releases the lock and returns the display to normal local operation.
+
+## Controller page URL
+
+The controller opens at:
+
+```
+/remote/:sessionId
+```
+
+This page is served by the same frontend application. It uses `useRemoteControllerSession` to manage its WebSocket connection and renders the three state buttons when `canControl` is true. `canControl` requires the WebSocket status to be `connected` and both `controllerConnected` and `displayConnected` to be confirmed in the session snapshot.
+
+<Info>
+  The controller page sets `noindex,nofollow` on its robots meta tag automatically. It is not intended to be indexed by search engines.
+</Info>
+
+## Reconnection behavior
+
+If the display's WebSocket connection drops unexpectedly (status becomes `disconnected`), the app attempts to reconnect automatically. The retry delay increases with each attempt up to a maximum of 1000 ms between retries. If the session has been intentionally closed by the controller (`session_closed` message), reconnection does not occur and the status moves to `closed`.
+
+## Closing the session
+
+Tap **Cerrar** in the remote session panel on the display device. The display sends a `close_session` message to the backend, which notifies the controller. Both sides return to a disconnected state and the display resumes local control.
+
+<Tip>
+  If you need to restart a session — for example after a network error — close the current session first, then tap "Activar control remoto" again to create a fresh one.
+</Tip>
+
+## Environment variable reference
+
+| Variable | Description |
+|----------|-------------|
+| `VITE_REMOTE_API_URL` | Base URL of the remote backend service. Required for remote features to appear in the UI. |
+
+See [Backend deployment](/deployment/backend) for instructions on standing up the backend service.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Use manual mode alongside remote control for full instructor-driven sessions.
+  </Card>
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    Understand how the automatic cycle interacts with remote session lock.
+  </Card>
+  <Card title="Backend deployment" icon="server" href="/deployment/backend">
+    Deploy the WebSocket backend required for remote sessions.
+  </Card>
+  <Card title="Frontend deployment" icon="globe" href="/deployment/frontend">
+    Build and deploy the frontend with the correct environment variables.
+  </Card>
+</CardGroup>

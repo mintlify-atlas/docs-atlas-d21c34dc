@@ -1,0 +1,88 @@
+---
+title: 'Manual Mode: Directly Control Traffic Light States'
+description: 'Use manual mode to select red, yellow, or green directly without automatic cycling — ideal for teacher-led classroom exercises and practice sessions.'
+---
+
+Manual mode puts you in direct control of the traffic light state. Instead of advancing through the cycle automatically, the app stays on whichever state you choose until you select a different one. This makes manual mode well suited for teacher-led activities where the instructor decides when to change the signal.
+
+## How manual mode differs from automatic
+
+In **automatic mode** the app advances through red → green → yellow on its own, looping indefinitely until paused or reset.
+
+In **manual mode** the timer counts down from the configured duration for the current state, but when it reaches zero the cycle **stops** rather than advancing. The app stays on the current state and the timer holds at zero until you take an action.
+
+| Behavior | Automatic | Manual |
+|----------|-----------|--------|
+| Advances at end of countdown | Yes | No — stops |
+| State changes | By timer | By user selection |
+| Start / Pause / Reset controls | Active | Available but cycle does not auto-advance |
+| Countdown visible | Yes | Yes |
+
+## How manual mode is set
+
+The `mode` field in the app configuration controls whether cycling is automatic or manual. When set to `"manual"`, the countdown runs for the current state but stops at zero instead of advancing to the next state.
+
+<Note>
+  The playback toggle button always sets mode to `"automatic"` before starting a cycle. To keep a state fixed without automatic cycling, avoid pressing Start and use the direct state buttons instead — or set the mode via the configuration if you are integrating with the app programmatically.
+</Note>
+
+## Selecting a state directly
+
+State selection works in both modes. Selecting a state immediately updates the lamp, resets the countdown to the configured duration for that state, and pauses any running cycle.
+
+<Steps>
+  <Step title="Locate the state buttons">
+    The direct state buttons — **Rojo**, **Amarillo**, and **Verde** — are available in the remote controller page and via the remote control feature on the display. You can also drive state changes programmatically through `selectState` in `useTrafficLightController`.
+  </Step>
+  <Step title="Tap the desired state">
+    Tapping a state button immediately sets that state as active and resets the countdown to the configured duration for that state. Any running countdown is paused.
+  </Step>
+  <Step title="Observe the semaforo update">
+    The active lamp highlights to the chosen color and the countdown shows the full configured duration. The app does not start counting down automatically — tap Start if you want the countdown to run.
+  </Step>
+  <Step title="Change the state whenever needed">
+    Tap a different state at any time to switch immediately. Each selection resets the timer and pauses any running countdown.
+  </Step>
+</Steps>
+
+## Typical classroom workflow
+
+<Steps>
+  <Step title="Open the app">
+    The instructor opens the app on their device. The semaforo starts on red with the configured red duration.
+  </Step>
+  <Step title="Set up a remote control session">
+    Open the remote session panel and tap **Activar control remoto** to generate a QR code. The instructor (or an assistant) can then scan the code from a second device to act as the controller.
+  </Step>
+  <Step title="Control states from the controller device">
+    On the controller page, three buttons appear: **Rojo**, **Amarillo**, and **Verde**. Tapping any button updates the semaforo on the display device immediately — without touching the display.
+  </Step>
+  <Step title="Use the display as a visual aid">
+    The display device shows the active lamp and countdown. Students watch the display; the instructor or facilitator controls the state from their own device.
+  </Step>
+</Steps>
+
+<Tip>
+  Switching to manual mode is a good first step when you want to demonstrate a specific state to students without the app advancing on its own.
+</Tip>
+
+<Note>
+  Mimo Traffic Lights is an educational simulation. It is not intended for use as a real traffic control device in any public or official setting.
+</Note>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    Let the semaforo cycle through states automatically using configured durations.
+  </Card>
+  <Card title="Settings and persistence" icon="sliders" href="/guides/settings-and-persistence">
+    Configure durations for each state and learn how settings are saved.
+  </Card>
+  <Card title="Remote control" icon="wifi" href="/guides/remote-control">
+    Control the semaforo wirelessly from a second device using a QR session.
+  </Card>
+  <Card title="Sound" icon="volume-high" href="/guides/sound">
+    Enable audio feedback for state changes and countdown ticks.
+  </Card>
+</CardGroup>

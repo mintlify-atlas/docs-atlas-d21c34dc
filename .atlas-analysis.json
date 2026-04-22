@@ -1,0 +1,86 @@
+{
+  "projectType": "frontend",
+  "projectName": "Mimo Traffic Lights",
+  "projectDescription": "A mobile-first educational web app that simulates a traffic light with automatic and manual modes, configurable timings, sound, and remote control via QR code.",
+  "theme": "almond",
+  "primaryColor": "#22c55e",
+  "lightColor": "#dcfce7",
+  "darkColor": "#15803d",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Using the App",
+            "pages": [
+              "guides/automatic-mode",
+              "guides/manual-mode",
+              "guides/settings-and-persistence",
+              "guides/sound",
+              "guides/remote-control"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/frontend",
+              "deployment/backend"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Architecture",
+            "pages": [
+              "reference/components",
+              "reference/hooks",
+              "reference/types-and-constants"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "reference/config-model",
+              "reference/pwa"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Vertical traffic light simulation with red, yellow, and green states",
+    "Automatic cycle mode with configurable per-state durations (1–120 seconds)",
+    "Manual mode for direct state selection",
+    "Start, pause, and reset playback controls",
+    "Synthesized sound via Web Audio API with mobile autoplay handling",
+    "Configuration persistence via localStorage with safe fallback to defaults",
+    "QR-based remote controller connecting display and controller via WebSocket backend",
+    "Installable PWA with service worker and manifest",
+    "Mobile-first, accessible UI with one-hand usability"
+  ],
+  "publicApiSurface": [
+    "useTrafficLightController({ config, onCountdownTick, onStateChange })",
+    "useTrafficLightApp() → { state, actions, derived }",
+    "useLocalStorage<T>(key, defaultValue)",
+    "useSoundManager({ config, currentState })",
+    "useRemoteDisplaySession(sessionId)",
+    "useRemoteControllerSession(sessionId)",
+    "TrafficLightConfig: { redDuration, yellowDuration, greenDuration, mode, soundEnabled }",
+    "TrafficLightState: 'red' | 'yellow' | 'green'",
+    "Mode: 'manual' | 'automatic'",
+    "STORAGE_KEY, DEFAULT_CONFIG, STATE_SEQUENCE, QUICK_DURATION_PRESETS"
+  ]
+}

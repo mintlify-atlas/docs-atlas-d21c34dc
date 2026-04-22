@@ -1,0 +1,143 @@
+---
+title: "PWA Setup and Home Screen Install in Mimo Traffic Lights"
+description: "Mimo Traffic Lights PWA setup using vite-plugin-pwa: Web App Manifest fields, auto-updating service worker behavior, and install steps for Android and iOS."
+---
+
+Mimo Traffic Lights ships as a Progressive Web App (PWA). Users can install it directly from their browser without visiting an app store, and the installed experience runs in standalone mode with no browser chrome — the traffic light fills the screen exactly as intended for a mobile educational session.
+
+---
+
+## How PWA is implemented
+
+The project uses [`vite-plugin-pwa`](https://vite-pwa-org.netlify.app/) to generate the Web App Manifest and register a service worker at build time. The plugin is configured in `vite.config.ts`:
+
+```typescript
+import { VitePWA } from 'vite-plugin-pwa'
+
+VitePWA({
+  registerType: 'autoUpdate',
+  includeAssets: ['favicon.svg', 'robots.txt'],
+  manifest: {
+    name: 'Semaforo Virtual Educativo',
+    short_name: 'Semaforo Virtual',
+    description:
+      'Simulador educativo de semaforo para celular con contador, sonido y configuracion local.',
+    theme_color: '#111827',
+    background_color: '#020617',
+    display: 'standalone',
+    orientation: 'portrait',
+    start_url: '/',
+    lang: 'es',
+    icons: [
+      { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+      { src: '/pwa-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+    ],
+  },
+})
+```
+
+### Manifest fields
+
+| Field | Value | Effect |
+|-------|-------|--------|
+| `name` | `Semaforo Virtual Educativo` | Full app name shown during install and in the OS app list |
+| `short_name` | `Semaforo Virtual` | Shown under the home-screen icon where space is limited |
+| `display` | `standalone` | Hides the browser address bar after installation |
+| `orientation` | `portrait` | Locks the installed app to portrait mode |
+| `start_url` | `/` | Opens the root of the app when launched from the home screen |
+| `theme_color` | `#111827` | Colors the mobile browser toolbar to match the dark UI |
+| `background_color` | `#020617` | Shown as the splash screen background while the app loads |
+| `lang` | `es` | Declares Spanish as the primary language |
+
+### Service worker
+
+The `registerType: 'autoUpdate'` setting means the service worker updates silently in the background whenever a new build is deployed. The updated worker activates the next time the user opens the app. No manual refresh prompt is shown in the MVP.
+
+The service worker provides baseline offline support by caching the app shell (HTML, JS, CSS, and assets listed in `includeAssets`). This means the app loads from cache even without a network connection after the first visit.
+
+<Note>
+  Advanced offline synchronization — such as caching remote session state or syncing config changes made offline — is not in scope for the MVP. The service worker handles asset caching only.
+</Note>
+
+---
+
+## Installation
+
+### Android (Chrome)
+
+<Steps>
+  <Step title="Open in Chrome">
+    Navigate to the Mimo Traffic Lights URL in Chrome for Android.
+  </Step>
+  <Step title="Tap the install prompt">
+    Chrome shows an "Add to Home Screen" banner at the bottom of the screen or an install icon in the address bar. Tap it.
+  </Step>
+  <Step title="Confirm installation">
+    A dialog appears showing the app name and icon. Tap **Install** (or **Add**).
+  </Step>
+  <Step title="Launch from home screen">
+    The app icon appears on your home screen. Launching it opens the traffic light in standalone mode with no browser UI.
+  </Step>
+</Steps>
+
+### iOS (Safari)
+
+<Steps>
+  <Step title="Open in Safari">
+    Navigate to the Mimo Traffic Lights URL in Safari. Installation is only available from Safari on iOS — other iOS browsers do not support PWA installation.
+  </Step>
+  <Step title="Tap the Share button">
+    Tap the Share icon (the square with an arrow pointing up) in the Safari toolbar.
+  </Step>
+  <Step title="Choose Add to Home Screen">
+    Scroll the share sheet and tap **Add to Home Screen**.
+  </Step>
+  <Step title="Confirm the name and add">
+    Edit the name if desired, then tap **Add** in the top-right corner.
+  </Step>
+  <Step title="Launch from home screen">
+    The Semaforo Virtual icon appears on your home screen. Tap it to open the app in standalone mode.
+  </Step>
+</Steps>
+
+<Tip>
+  On iOS 16.4 and later, installed PWAs support push notifications and additional APIs. Mimo Traffic Lights does not use these features in the MVP, but the PWA foundation means they can be added without requiring an App Store submission.
+</Tip>
+
+---
+
+## Installed app behavior
+
+Once installed, Mimo Traffic Lights behaves like a native app:
+
+- **No browser chrome:** The address bar, tab strip, and navigation buttons are hidden. The traffic light takes up the full viewport.
+- **Portrait lock:** The `orientation: 'portrait'` manifest field keeps the layout stable during educational sessions.
+- **Offline load:** After the first visit the app shell loads from the service worker cache, so the simulation works without a network connection.
+- **Config persistence:** `localStorage` works normally in the installed context — saved settings survive app restarts.
+- **Remote sessions:** Remote controller/display sessions require a live network connection to the backend WebSocket service. They do not work offline.
+
+---
+
+## Out of scope for MVP
+
+The following PWA capabilities are not implemented in the current version:
+
+<AccordionGroup>
+
+<Accordion title="Fullscreen API">
+  `display: 'standalone'` in the manifest removes browser chrome, but the JavaScript Fullscreen API (which hides the status bar entirely) is not called. Fullscreen mode is listed as a non-MVP optional feature in the product spec.
+</Accordion>
+
+<Accordion title="Vibration API">
+  No haptic feedback is triggered on state changes or countdown ticks. Vibration is listed as a non-MVP optional feature.
+</Accordion>
+
+<Accordion title="Advanced offline sync">
+  The service worker caches the app shell but does not intercept API or WebSocket traffic. Remote sessions are fully online-only.
+</Accordion>
+
+<Accordion title="Enhanced install prompts">
+  The app relies on the browser's native install UI. A custom "Install App" button or in-app install nudge is listed as non-MVP.
+</Accordion>
+
+</AccordionGroup>

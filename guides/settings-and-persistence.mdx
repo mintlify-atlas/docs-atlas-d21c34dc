@@ -1,0 +1,121 @@
+---
+title: 'Configure Durations and Persist Settings in Mimo Lights'
+description: 'Adjust red, yellow, and green durations from 1 to 120 seconds, enable or disable sound, and learn how Mimo saves your config in localStorage across sessions.'
+---
+
+The settings panel lets you fine-tune how long each traffic light state lasts, choose between automatic and manual operation, and toggle sound on or off. Every change you make is automatically saved to your browser's local storage, so your configuration is waiting for you the next time you open the app.
+
+## Duration settings
+
+Each of the three states has an independent duration, measured in seconds. You can adjust them using the stepper controls in the settings panel:
+
+| State | Spanish label | Default | Allowed range |
+|-------|--------------|---------|--------------|
+| Red | Rojo | 10 s | 1 – 120 s |
+| Yellow | Amarillo | 3 s | 1 – 120 s |
+| Green | Verde | 8 s | 1 – 120 s |
+
+Tap **−** to decrease a value by one second or **+** to increase it. The minus button is disabled when the value is already at 1, and the plus button is disabled when it reaches 120. Values outside this range are never applied — the app clamps them automatically.
+
+<Tip>
+  If you change the duration for the state that is currently active, the countdown resets to the new value immediately. You do not need to pause or reset first.
+</Tip>
+
+## Quick duration presets
+
+The quick settings rail provides chip buttons for faster changes. Each chip cycles through a preset list when tapped:
+
+| State | Presets |
+|-------|---------|
+| Rojo | 6 s, 8 s, 10 s, 12 s |
+| Amarillo | 2 s, 3 s, 4 s |
+| Verde | 5 s, 7 s, 9 s, 11 s |
+
+Tapping a chip advances to the next preset in the list and wraps back to the first after the last value. The chip label updates immediately.
+
+## Mode behavior
+
+The `mode` field in the saved config controls whether the cycle advances automatically:
+
+- **`automatic`** — the semaforo cycles through red → green → yellow on its own, advancing when each countdown ends. This is the default mode.
+- **`manual`** — the timer stops at zero rather than advancing. State only changes when selected directly.
+
+Pressing the Start button (▶) always activates automatic mode for that session. See [Automatic mode](/guides/automatic-mode) and [Manual mode](/guides/manual-mode) for full behavioral details.
+
+## Sound toggle
+
+The sound setting enables or disables synthesized audio tones. When sound is enabled the app plays a tone on each state change and a short tick during the final 3 seconds of each countdown. See [Sound](/guides/sound) for details on how audio works and how to resolve mobile browser restrictions.
+
+## Restoring defaults
+
+A **Restaurar** button in the settings panel resets all durations, mode, and sound to their original defaults and clears the saved configuration. After restoring, the app will use these values:
+
+```json
+{
+  "redDuration": 10,
+  "yellowDuration": 3,
+  "greenDuration": 8,
+  "mode": "automatic",
+  "soundEnabled": true
+}
+```
+
+## How persistence works
+
+All settings are stored automatically in your browser's `localStorage` under the key `mimo-traffic-light-config`. The stored value is a JSON object with the following shape:
+
+```json
+{
+  "redDuration": 10,
+  "yellowDuration": 3,
+  "greenDuration": 8,
+  "mode": "automatic",
+  "soundEnabled": true
+}
+```
+
+The app reads this value every time it loads. If the data is valid it applies your saved settings immediately. If the data is missing, corrupted, or contains out-of-range values, the app falls back to the defaults shown above — it never crashes or shows an error because of a bad storage value.
+
+<Info>
+  Each field is validated independently. If only one field is invalid the app can still recover valid fields and fall back to the default only for the affected key.
+</Info>
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="Will my settings survive a browser refresh?">
+    Yes. Settings are written to `localStorage` every time they change. Refreshing the page reads them back and restores your configuration.
+  </Accordion>
+  <Accordion title="What happens if I clear my browser data?">
+    Clearing browser data removes the `mimo-traffic-light-config` key from `localStorage`. The next time you open the app it will start with the default configuration: red 10 s, yellow 3 s, green 8 s, automatic mode, sound enabled.
+  </Accordion>
+  <Accordion title="Are settings shared between devices?">
+    No. `localStorage` is scoped to the browser and origin on each device. Settings saved on your phone are not visible on your laptop or any other device.
+  </Accordion>
+  <Accordion title="Can I use the app in a private or incognito window?">
+    Yes. `localStorage` is available in private browsing sessions, but the data is deleted when you close the private window. Your settings will reset to defaults the next time you open a private window.
+  </Accordion>
+  <Accordion title="What does the app do if localStorage is unavailable?">
+    The app catches storage errors gracefully. If reading or writing fails — for example because storage is blocked by a browser policy — the app continues using in-memory defaults. No error is displayed and the core semaforo function is unaffected.
+  </Accordion>
+  <Accordion title="How do I reset to defaults without using the Restaurar button?">
+    You can manually remove the key from your browser's developer tools. Open DevTools, go to Application → Local Storage, find the entry for `mimo-traffic-light-config`, and delete it. The app will load with default values on the next page load.
+  </Accordion>
+</AccordionGroup>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Automatic mode" icon="rotate" href="/guides/automatic-mode">
+    Understand how automatic cycling uses your configured durations.
+  </Card>
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Control each state transition yourself without the automatic timer.
+  </Card>
+  <Card title="Sound" icon="volume-high" href="/guides/sound">
+    Learn when audio plays and how to handle mobile browser restrictions.
+  </Card>
+  <Card title="Config model reference" icon="code" href="/reference/config-model">
+    See the full TypeScript type definition and field constraints.
+  </Card>
+</CardGroup>

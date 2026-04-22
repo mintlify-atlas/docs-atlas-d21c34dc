@@ -1,0 +1,95 @@
+---
+title: "Install and run Mimo Traffic Lights for local development"
+description: "Clone the repo, install dependencies, configure your environment variables, and start the Vite dev server to run Mimo Traffic Lights on your machine."
+---
+
+This guide covers setting up Mimo Traffic Lights on your local machine for development. By the end you will have the Vite dev server running and the app open in your browser. The remote control feature requires a separately deployed backend, but the core traffic light simulation works entirely without it.
+
+## Prerequisites
+
+- **Node.js** — any version compatible with Vite 7 (Node 18 or later recommended)
+- **npm** — included with Node.js
+- **Git** — to clone the repository
+
+## Steps
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/carteaga/mimo-traffic-lights.git
+    cd mimo-traffic-lights
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    npm install
+    ```
+
+    This installs React, Vite, TypeScript, and all dev tooling declared in `package.json`.
+  </Step>
+  <Step title="Copy the environment file">
+    ```bash
+    cp .env.example .env.local
+    ```
+
+    The `.env.example` file contains one variable:
+
+    ```bash
+    VITE_REMOTE_API_URL=http://localhost:8787
+    ```
+
+    `VITE_REMOTE_API_URL` points to the backend service used for remote controller sessions. Update it to match your backend address if you are running one locally on a different port.
+
+    <Note>
+      The app works without a backend. If `VITE_REMOTE_API_URL` is not set or the backend is unavailable, all local traffic light features (automatic mode, manual mode, sound, settings) continue to work normally. Only the remote control feature will be unavailable.
+    </Note>
+  </Step>
+  <Step title="Start the dev server">
+    ```bash
+    npm run dev
+    ```
+
+    Vite starts a local server at `http://localhost:5173` by default. Open that URL in your browser to see the app.
+  </Step>
+</Steps>
+
+## Available scripts
+
+<CodeGroup>
+  ```bash dev
+  npm run dev
+  ```
+
+  ```bash build
+  npm run build
+  ```
+
+  ```bash preview
+  npm run preview
+  ```
+
+  ```bash lint
+  npm run lint
+  ```
+</CodeGroup>
+
+| Script    | Description                                                                 |
+| --------- | --------------------------------------------------------------------------- |
+| `dev`     | Starts the Vite development server with hot module replacement              |
+| `build`   | Type-checks with `tsc` then bundles the app for production into `dist/`     |
+| `preview` | Serves the production `dist/` build locally to test before deploying        |
+| `lint`    | Runs ESLint across the project using the TypeScript and React Hooks rules   |
+
+## Environment variables
+
+| Variable              | Required | Description                                                                 |
+| --------------------- | -------- | --------------------------------------------------------------------------- |
+| `VITE_REMOTE_API_URL` | No       | Base URL of the remote backend WebSocket service used for QR control sessions |
+
+<Warning>
+  Only variables prefixed with `VITE_` are exposed to the browser bundle. Do not store sensitive credentials in `.env.local` — Vite embeds these values at build time.
+</Warning>
+
+## Next steps
+
+With the dev server running, you can explore the app or start contributing. See [automatic mode](/guides/automatic-mode) for a walkthrough of the core feature, or check the [reference section](/reference/components) for the component and hook architecture.

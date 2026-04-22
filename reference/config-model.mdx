@@ -1,0 +1,158 @@
+---
+title: "TrafficLightConfig Model and localStorage Persistence"
+description: "How Mimo Traffic Lights stores and restores TrafficLightConfig in localStorage, including field definitions, defaults, validation bounds, and fallback behavior."
+---
+
+Mimo Traffic Lights persists user settings across sessions using the browser's `localStorage` API. The stored value is a single JSON object keyed at `"mimo-traffic-light-config"`. On every app load the stored value is read, validated through `sanitizeConfig`, and applied. If the key is absent or the data is malformed, the app falls back to `DEFAULT_CONFIG` without throwing.
+
+---
+
+## Storage key
+
+```
+"mimo-traffic-light-config"
+```
+
+This key is exported from `src/constants.ts` as `STORAGE_KEY` so no other file needs to hard-code the string.
+
+---
+
+## Config shape
+
+```typescript
+type TrafficLightConfig = {
+  redDuration: number
+  yellowDuration: number
+  greenDuration: number
+  mode: 'manual' | 'automatic'
+  soundEnabled: boolean
+}
+```
+
+### Fields
+
+<ParamField path="redDuration" type="number" required>
+  Duration of the red state in seconds.
+
+  - **Default:** `10`
+  - **Minimum:** `1`
+  - **Maximum:** `120`
+  - **Quick presets:** 6, 8, 10, 12
+</ParamField>
+
+<ParamField path="yellowDuration" type="number" required>
+  Duration of the yellow state in seconds.
+
+  - **Default:** `3`
+  - **Minimum:** `1`
+  - **Maximum:** `120`
+  - **Quick presets:** 2, 3, 4
+</ParamField>
+
+<ParamField path="greenDuration" type="number" required>
+  Duration of the green state in seconds.
+
+  - **Default:** `8`
+  - **Minimum:** `1`
+  - **Maximum:** `120`
+  - **Quick presets:** 5, 7, 9, 11
+</ParamField>
+
+<ParamField path="mode" type="'manual' | 'automatic'" required>
+  Controls cycle behavior.
+
+  - **Default:** `"automatic"`
+  - `"automatic"` — the timer advances through states continuously using configured durations.
+  - `"manual"` — the timer stops when the current state expires; the user selects states explicitly.
+</ParamField>
+
+<ParamField path="soundEnabled" type="boolean" required>
+  Whether audio tones play on state changes and countdown ticks.
+
+  - **Default:** `true`
+  - When `false`, no `AudioContext` tones are triggered even if audio is ready.
+</ParamField>
+
+---
+
+## Default config
+
+```json
+{
+  "redDuration": 10,
+  "yellowDuration": 3,
+  "greenDuration": 8,
+  "mode": "automatic",
+  "soundEnabled": true
+}
+```
+
+The defaults are exported as `DEFAULT_CONFIG` from `src/constants.ts`. They are used:
+
+- As the initial value when `useLocalStorage` finds nothing in storage.
+- As the target state for `handleResetDefaults`.
+- As the fallback in `sanitizeConfig` when a field is missing or out of bounds.
+
+---
+
+## Persistence behavior
+
+Configuration is read once on mount through `useLocalStorage` and written back through a `useEffect` on every change. The write is fire-and-forget: if `localStorage.setItem` throws (e.g., storage quota exceeded), the error is silently swallowed and the app continues operating with the in-memory value.
+
+```
+App mount
+  └── useLocalStorage('mimo-traffic-light-config', DEFAULT_CONFIG)
+        ├── reads localStorage → JSON.parse
+        ├── if missing or parse error → returns DEFAULT_CONFIG
+        └── passes value through sanitizeConfig
+              └── clamps durations to [MIN_DURATION, MAX_DURATION]
+                  └── replaces unrecognized mode/soundEnabled with defaults
+```
+
+<Tip>
+  You can inspect or reset the stored config at any time from the browser DevTools console:
+
+  ```javascript
+  // Read current config
+  JSON.parse(localStorage.getItem('mimo-traffic-light-config'))
+
+  // Reset to defaults
+  localStorage.removeItem('mimo-traffic-light-config')
+  ```
+
+  Refreshing after removal applies `DEFAULT_CONFIG`.
+</Tip>
+
+---
+
+## Fallback behavior
+
+`sanitizeConfig` is called on every read and write. It applies the following rules:
+
+| Condition | Fallback applied |
+|-----------|------------------|
+| `redDuration` is `NaN`, `< 1`, or `> 120` | Replaced with `DEFAULT_CONFIG.redDuration` (`10`) |
+| `yellowDuration` is `NaN`, `< 1`, or `> 120` | Replaced with `DEFAULT_CONFIG.yellowDuration` (`3`) |
+| `greenDuration` is `NaN`, `< 1`, or `> 120` | Replaced with `DEFAULT_CONFIG.greenDuration` (`8`) |
+| `mode` is not `'manual'` or `'automatic'` | Replaced with `'automatic'` |
+| `soundEnabled` is not a boolean | Replaced with `true` |
+| `localStorage.getItem` throws | Entire config replaced with `DEFAULT_CONFIG` |
+| `JSON.parse` throws on stored value | Entire config replaced with `DEFAULT_CONFIG` |
+
+<Note>
+  `sanitizeConfig` never mutates the stored JSON directly on a failed read. The sanitized value only propagates to `localStorage` on the next user-triggered config update.
+</Note>
+
+---
+
+## Updating the config
+
+All config writes go through `updateConfig` inside `useTrafficLightApp`, which merges a partial object into the current config and runs the result through `sanitizeConfig` before persisting:
+
+```typescript
+// Example: changing only yellowDuration
+updateConfig({ yellowDuration: 4 })
+// Result stored: { ...currentConfig, yellowDuration: 4 }  (sanitized)
+```
+
+Duration changes that affect the currently active state also call `selectState(currentState)` to reset `timeLeft` immediately so the countdown reflects the new duration without waiting for the current phase to expire.

@@ -1,0 +1,92 @@
+---
+title: 'Automatic Mode: Cycle Through Traffic Light States'
+description: 'Learn how automatic mode cycles through red, green, and yellow states using configurable durations, with countdown timer and transition indicators.'
+---
+
+Automatic mode runs the semaforo through a continuous cycle without any manual input. Once started, the app advances from state to state on its own, using the durations you have configured. This is the default mode and the most common way to use Mimo Traffic Lights as a classroom or practice aid.
+
+<Note>
+  Mimo Traffic Lights is an educational simulation tool. It is not a certified traffic control device and must not be used to direct real vehicle or pedestrian traffic.
+</Note>
+
+## How the cycle works
+
+The automatic cycle follows a fixed sequence defined in the app:
+
+```
+red → green → yellow → red → green → yellow → …
+```
+
+Each state stays active for its configured duration before the app advances to the next state in the sequence. The cycle repeats indefinitely until you pause or reset it.
+
+The default durations when you first open the app are:
+
+| State | Spanish label | Default duration |
+|-------|--------------|-----------------|
+| Red | Rojo | 10 seconds |
+| Green | Verde | 8 seconds |
+| Yellow | Amarillo | 3 seconds |
+
+## Countdown timer
+
+A visible countdown shows how many seconds remain in the current state. When the countdown reaches zero the app immediately switches to the next state and resets the timer to that state's duration.
+
+When **3 or fewer seconds remain** while the cycle is running, the app activates a transition-imminent indicator. If sound is enabled, a short countdown tone plays on each of those final ticks.
+
+## Starting automatic mode
+
+<Steps>
+  <Step title="Open the app">
+    Load the app on your device. The semaforo starts on red (Rojo) with the countdown set to your configured red duration.
+  </Step>
+  <Step title="Press Start">
+    Tap the play button (▶) in the floating controls. The countdown begins and the cycle runs on its own. The playback control automatically activates automatic mode — you do not need to configure mode separately.
+  </Step>
+  <Step title="Observe state transitions">
+    Watch the active lamp and countdown. The app advances through red → green → yellow automatically, applying your configured durations.
+  </Step>
+  <Step title="Pause or reset as needed">
+    Tap the pause button (❚❚) to freeze the countdown and state at any point. Tap the stop button (■) to reset the cycle back to red with the full red duration.
+  </Step>
+</Steps>
+
+## Playback controls
+
+| Control | Action |
+|---------|--------|
+| ▶ Start | Begins or resumes the automatic cycle |
+| ❚❚ Pause | Freezes the countdown without resetting |
+| ■ Reset | Stops the cycle and returns to red with full duration |
+
+## Adjusting durations with quick presets
+
+The quick settings rail shows chip buttons for each state. Tapping a chip cycles that state's duration through a set of quick presets:
+
+| State | Available presets |
+|-------|-----------------|
+| Rojo (red) | 6 s, 8 s, 10 s, 12 s |
+| Amarillo (yellow) | 2 s, 3 s, 4 s |
+| Verde (green) | 5 s, 7 s, 9 s, 11 s |
+
+Each tap advances to the next preset in the list, wrapping back to the first after the last. The chip label updates immediately to show the active duration. For precise control you can also use the stepper in [Settings](/guides/settings-and-persistence).
+
+<Tip>
+  If you change the duration for the state that is currently active, the countdown resets to the new duration immediately so the change takes effect right away.
+</Tip>
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Manual mode" icon="hand-pointer" href="/guides/manual-mode">
+    Switch to manual mode to select states directly without automatic cycling.
+  </Card>
+  <Card title="Settings and persistence" icon="sliders" href="/guides/settings-and-persistence">
+    Adjust durations precisely and learn how your settings are saved between sessions.
+  </Card>
+  <Card title="Sound" icon="volume-high" href="/guides/sound">
+    Enable synthesized audio tones for countdowns and state changes.
+  </Card>
+  <Card title="Remote control" icon="wifi" href="/guides/remote-control">
+    Let a second device control the semaforo over a QR-linked session.
+  </Card>
+</CardGroup>
